@@ -98,4 +98,19 @@ verified or offered.
 | `control-plane-url` | | Team and above: your organisation's control plane |
 | `model-base-url`, `model-name`, `model-api`, `model-api-key` | | your own model |
 
-Apache-2.0. Fistron's closed core in the image is licensed separately.
+## Documentation
+
+The guide's [Fistron in your CI](https://docs.fistron.io/use-fistron-in-your-ci/)
+sets it up step by step, on GitHub Actions and on the other CI systems
+Fistron reads; what changed in each release is in its release notes on
+docs.fistron.io.
+
+## Licence
+
+Apache-2.0 ([LICENSE](LICENSE)). Fistron's closed core in the image is
+licensed separately.
+
+## Report a problem
+
+A vulnerability: security@fistron.io, never a public issue. Anything else:
+an issue in this repository, or `fistron report-problem`.
