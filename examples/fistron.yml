@@ -32,6 +32,10 @@ jobs:
           # or, for any language: your CI verifies each fix on a branch of its own
           # (add `workflow_dispatch:` to its triggers)
           # verify-workflow: ci.yml
+          # each pull request's change assessed after your CI, and reviewed by your
+          # team's rules (then the job's if: takes pull request runs too: the README):
+          # assess-change: "true"
+          # review: review
           # your own model instead of the included one (optional):
           # model-base-url: https://api.example.test/v1
           # model-name: a-model

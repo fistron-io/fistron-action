@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Fistron in a failed run's trusted workflow (Fistron ADR 0171): the run's
-# licence for its identity token, the failed jobs imported, every cause, the
-# fixes verified and the comment, all in Fistron's image. Every input comes
-# through the environment (action.yml); nothing here prints a token.
+# Fistron in a run's trusted workflow (Fistron ADR 0171): the run's licence for
+# its identity token; for a failed run the failed jobs imported, every cause,
+# the fixes verified and the comment; with assess-change, for a pull request's
+# run its change assessed and, with review, reviewed (Fistron ADR 0170); all in
+# Fistron's image. Every input comes through the environment (action.yml);
+# nothing here prints a token.
 #
 # The image with the closed core is pulled with the run's licence (the
 # founder's decision of 2026-11-28): first Fistron's open image, which anyone
@@ -21,12 +23,26 @@ work="$RUNNER_TEMP/fistron"
 mkdir -p "$work"
 config="$work/fistron.toml"
 
-# the configuration: reading the run, and writing only the fix's action
+# an artifact's name pattern as the configuration takes it, or nothing (and why)
+pattern() {
+  case "$2" in
+    "") ;;
+    *[!A-Za-z0-9_.*-]*) echo "Fistron: $1 is not an artifact's name pattern: left out" >&2 ;;
+    *) printf '%s = "%s"\n' "$1" "$2" ;;
+  esac
+}
+
+# the configuration: reading the run, and writing only the fix's action and, when it
+# is published, the review
 {
   printf '[acquisition.github]\nbase_url = "%s"\ntoken_env = "FISTRON_GITHUB_TOKEN"\n' "$GITHUB_API_URL"
-  printf 'repositories = ["%s"]\n\n' "$GITHUB_REPOSITORY"
+  printf 'repositories = ["%s"]\n' "$GITHUB_REPOSITORY"
+  pattern coverage_artifact "${FISTRON_COVERAGE_ARTIFACT:-}"
+  pattern change_artifact "${FISTRON_CHANGE_ARTIFACT:-}"
+  printf '\n'
   printf '[actions.github]\nbase_url = "%s"\ntoken_env = "FISTRON_GITHUB_TOKEN"\n' "$GITHUB_API_URL"
   printf 'repositories = ["%s"]\n\n[actions.github.allow]\n"propose-code-fix" = "propose"\n' "$GITHUB_REPOSITORY"
+  if [ "${FISTRON_REVIEW:-off}" = "publish" ]; then printf 'review = "propose"\n'; fi
   if [ -n "${FISTRON_MODEL_BASE_URL:-}" ]; then
     # the person's own model: the roles that call one
     printf '\n[llm]\ndefault_data_class = "confidential"\n\n[llm.endpoints.own]\n'
@@ -49,11 +65,13 @@ if [ -n "${FISTRON_DAILY_CAP_EUR:-}" ]; then args+=(--daily-cap-eur "$FISTRON_DA
 if [ -n "${FISTRON_MONTHLY_CAP_EUR:-}" ]; then args+=(--monthly-cap-eur "$FISTRON_MONTHLY_CAP_EUR"); fi
 
 # the names only: docker reads the values from this step's environment
-envs=(GITHUB_ACTIONS GITHUB_API_URL GITHUB_REPOSITORY GITHUB_SHA GITHUB_RUN_ID
-      GITHUB_EVENT_PATH GITHUB_EVENT_NAME GITHUB_STEP_SUMMARY RUNNER_TEMP
+envs=(GITHUB_ACTIONS GITHUB_API_URL GITHUB_SERVER_URL GITHUB_REPOSITORY GITHUB_SHA
+      GITHUB_RUN_ID GITHUB_EVENT_PATH GITHUB_EVENT_NAME GITHUB_STEP_SUMMARY RUNNER_TEMP
       ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
       FISTRON_GITHUB_TOKEN FISTRON_LLM_API_KEY FISTRON_CP_URL FISTRON_RUN_ID
-      FISTRON_HEAD_BRANCH FISTRON_LICENCE_TOKEN FISTRON_CP_TOKEN)
+      FISTRON_HEAD_BRANCH FISTRON_LICENCE_TOKEN FISTRON_CP_TOKEN
+      FISTRON_ANALYSE FISTRON_ASSESS_CHANGE FISTRON_REVIEW FISTRON_RULES
+      FISTRON_RUN_EVENT FISTRON_RUN_CONCLUSION FISTRON_HEAD_REPOSITORY)
 docker_env=()
 for name in "${envs[@]}"; do docker_env+=(-e "$name"); done
 
@@ -105,8 +123,52 @@ case "${FISTRON_HEAD_BRANCH:-}" in
     exit 0
     ;;
 esac
-fistron ci --config "$work/fistron.toml" --output "$work/report" --run "$FISTRON_RUN_ID" || true
-fistron ci-fix "$@" || true
+# a failed run: every cause of its failed jobs and their fixes
+if [ "${FISTRON_ANALYSE:-true}" = "true" ] && [ "${FISTRON_RUN_CONCLUSION:-failure}" = "failure" ]; then
+  fistron ci --config "$work/fistron.toml" --output "$work/report" --run "$FISTRON_RUN_ID" || true
+  fistron ci-fix "$@" || true
+fi
+# a pull request's run of this repository's own branches: its change, and its review
+if [ "${FISTRON_ASSESS_CHANGE:-false}" = "true" ] && [ "${FISTRON_RUN_EVENT:-}" = "pull_request" ] \
+    && [ "${FISTRON_RUN_CONCLUSION:-}" != "cancelled" ] \
+    && [ "${FISTRON_HEAD_REPOSITORY:-}" = "$GITHUB_REPOSITORY" ]; then
+  reasoner=auto
+  if [ "${FISTRON_RULES:-false}" = "true" ]; then reasoner=rules; fi
+  change="$work/change"
+  fistron ci --assessment change --config "$work/fistron.toml" --output "$change" \
+    --run "$FISTRON_RUN_ID" --reasoner "$reasoner" || true
+  pr="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("change") or "")' \
+    "$change/summary.json" 2>/dev/null || true)"
+  if [ "${FISTRON_REVIEW:-off}" != "off" ] && [ -n "$pr" ]; then
+    fistron review request "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$pr" \
+      --config "$work/fistron.toml" --reasoner "$reasoner" --no-ai-review \
+      --output "$change/reviews" || echo "Fistron: the review failed" >&2
+    if [ "$FISTRON_REVIEW" = "publish" ]; then
+      for record in "$change"/reviews/*/pr-review.json; do
+        [ -f "$record" ] || continue
+        fistron review publish --record "$record" --config "$work/fistron.toml" \
+          || echo "Fistron: the review was not published" >&2
+      done
+    fi
+  fi
+  # the job's summary: the assessment's report, the review folded
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$change/reports/change/report.md" ]; then
+    {
+      echo "## Fistron: the change of pull request #${pr:-?}"
+      echo
+      cat "$change/reports/change/report.md"
+      for review in "$change"/reviews/*/review.md; do
+        [ -f "$review" ] || continue
+        echo
+        echo "<details><summary>Fistron's review of the pull request</summary>"
+        echo
+        cat "$review"
+        echo
+        echo "</details>"
+      done
+    } >> "$GITHUB_STEP_SUMMARY"
+  fi
+fi
 INSIDE
 
 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp "${docker_env[@]}" \

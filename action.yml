@@ -2,13 +2,47 @@ name: Fistron
 description: >-
   Every cause of a failed job and its fix, verified, on your pull request:
   RCA, a repaired test or a fixed line as a suggested change or a pull
-  request of its own. No secret to set.
+  request of its own; each pull request's change assessed and reviewed. No
+  secret to set.
 author: Fistron
 branding:
   icon: check-circle
   color: orange
 
 inputs:
+  analyse:
+    description: >-
+      "true": a failed run's causes and their fixes; "false": not (only the
+      change's assessment, with assess-change).
+    required: false
+    default: "true"
+  assess-change:
+    description: >-
+      "true": each pull request's run of this repository's own branches,
+      whatever it concluded but cancelled: the change assessed with its test
+      plan and checks (the job's summary and the artifact fistron).
+    required: false
+    default: "false"
+  review:
+    description: >-
+      With assess-change, the pull request's review by your team's rules:
+      "off", "review" (the job's summary and the artifact) or "publish" (also
+      on the pull request, never an approval; needs pull-requests: write).
+    required: false
+    default: "off"
+  coverage-artifact:
+    description: >-
+      With assess-change, the artifacts of the pull request's run with its
+      coverage reports, e.g. "coverage-*" (a name pattern); empty: none read.
+    required: false
+    default: ""
+  change-artifact:
+    description: >-
+      With assess-change, the artifacts of the pull request's run with
+      fix-verification.json, dependency-check.json or *.sarif, e.g.
+      "fistron-change-evidence-*"; empty: none read.
+    required: false
+    default: ""
   verify:
     description: >-
       The command that runs the failed tests in Fistron's image, {tests}
@@ -110,6 +144,14 @@ runs:
         FISTRON_VERIFY: ${{ inputs.verify }}
         FISTRON_VERIFY_WORKFLOW: ${{ inputs.verify-workflow }}
         FISTRON_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        FISTRON_ANALYSE: ${{ inputs.analyse }}
+        FISTRON_ASSESS_CHANGE: ${{ inputs.assess-change }}
+        FISTRON_REVIEW: ${{ inputs.review }}
+        FISTRON_COVERAGE_ARTIFACT: ${{ inputs.coverage-artifact }}
+        FISTRON_CHANGE_ARTIFACT: ${{ inputs.change-artifact }}
+        FISTRON_RUN_EVENT: ${{ github.event.workflow_run.event }}
+        FISTRON_RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        FISTRON_HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
         FISTRON_PUBLISH: ${{ inputs.publish }}
         FISTRON_RULES: ${{ inputs.rules }}
         FISTRON_DAILY_CAP_EUR: ${{ inputs.daily-cap-eur }}
@@ -122,8 +164,9 @@ runs:
         FISTRON_GITHUB_TOKEN: ${{ github.token }}
         FISTRON_RUN_ID: ${{ github.event.workflow_run.id || github.run_id }}
       run: '"$GITHUB_ACTION_PATH/run.sh"'
-    # the run's status, each failed job's causes and analysis, never a log or a credential;
-    # fistron ci-status and the project's agent (ci-results) read them
+    # the run's status, each failed job's causes and analysis, the change's assessment and
+    # its review, never a log or a credential; fistron ci-status and the project's agent
+    # (ci-results) read them
     - name: What this run got and did
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -134,6 +177,10 @@ runs:
           ${{ runner.temp }}/fistron/ci-fix/comment.md
           ${{ runner.temp }}/fistron/report/reports/*/report.json
           ${{ runner.temp }}/fistron/report/cases/*/.causes/causes.json
+          ${{ runner.temp }}/fistron/report/summary.json
+          ${{ runner.temp }}/fistron/change/reports/change/report.json
+          ${{ runner.temp }}/fistron/change/reports/risk/change-risk.json
+          ${{ runner.temp }}/fistron/change/reviews/*/pr-review.json
         include-hidden-files: true  # a job's causes are in its case's .causes
         if-no-files-found: ignore
         retention-days: 14

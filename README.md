@@ -53,6 +53,33 @@ jobs:
 4. **The comment:** the causes, each fix and how it was verified, and what
    the model used today and this month; "Analysed by Fistron".
 
+## The change and its review
+
+With `assess-change: "true"` the same workflow assesses each pull request's
+change after its CI, whatever the run concluded but cancelled: its test plan
+and its checks, in the job's summary; with the closed core, its risk. With
+`review: review` Fistron also reviews the pull request by your team's rules
+(findings on the changed lines, in the summary); with `review: publish` it
+posts the review on the pull request, never an approval. A fork's pull
+request is not assessed: the workflow has your repository's token. The job
+needs to run for those runs too:
+
+```yaml
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' ||
+      startsWith(github.event.workflow_run.head_branch, 'fistron/verify/') ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion != 'cancelled' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    # ...
+      - uses: fistron-io/fistron-action@<commit>  # v1
+        with:
+          assess-change: "true"
+          review: review
+```
+
+`analyse: "false"` leaves the failed runs' causes out: only the change.
+
 ## Set it up, and see what a run did
 
 ```bash
@@ -61,8 +88,9 @@ fistron ci-status    # the last run: its licence, the failed jobs, the fixes, th
 ```
 
 Each run keeps what it got and did as the artifact `fistron`: its status
-(`ci-fix/status.json`), the comment, and for each failed job its causes and
-its analysis. `fistron ci-status` reads it, and so does the agent of your
+(`ci-fix/status.json`), the comment, for each failed job its causes and its
+analysis with their summary (which Fistron's delivery baseline reads), and the
+change's assessment and review. `fistron ci-status` reads it, and so does the agent of your
 Fistron project (**Fistron's runs in your CI** on the project's page): it
 reads the artifact with its own token, so your CI needs no token of the
 control plane and no way in to it.
@@ -100,6 +128,10 @@ verified or offered.
 
 | Input | Default | |
 |---|---|---|
+| `analyse` | `true` | a failed run's causes and their fixes; `false`: not |
+| `assess-change` | `false` | `true`: each pull request's change assessed after its CI |
+| `review` | `off` | with `assess-change`: `review`, the review by your team's rules in the summary; `publish`, also on the pull request |
+| `coverage-artifact`, `change-artifact` | | with `assess-change`: the pull request's run's artifacts with its coverage, or with its evidence (fix verification, dependency check, SARIF), by a name pattern |
 | `verify` | | the command that runs the failed tests in Fistron's image, `{tests}` being them |
 | `verify-workflow` | | your CI's workflow file: it verifies each fix on a branch of its own (needs `workflow_dispatch:` and `actions: write`) |
 | `publish` | `true` | the comment, suggestions and pull requests; `false`: the job summary only |
