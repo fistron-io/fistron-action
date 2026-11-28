@@ -39,7 +39,10 @@ jobs:
    which answers with a licence valid an hour, in this run only, when the
    repository is your own and you hold an Individual licence; with
    `control-plane-url`, to your organisation's control plane (Team and
-   above).
+   above). Fistron's open image asks for it; with it the job signs in to
+   `registry.fistron.io` for this step alone and runs the image with the
+   closed core. Without one the open image runs, with Rules, and the job's
+   summary says why.
 2. **Every cause** of each failed job (`fistron ci`, then `fistron ci-fix`).
 3. **The fix:** a test that fails by its own fault is repaired; a cause in
    the code is fixed in the files it cites, never a test. Each is verified by
@@ -93,10 +96,19 @@ verified or offered.
 | `verify-workflow` | | your CI's workflow file: it verifies each fix on a branch of its own (needs `workflow_dispatch:` and `actions: write`) |
 | `publish` | `true` | the comment, suggestions and pull requests; `false`: the job summary only |
 | `rules` | `false` | `true`: no model, whatever your licence includes: the causes by Rules, no fix written |
-| `image` | this release's, by digest | Fistron's image with its closed core |
+| `image` | this release's, by digest | Fistron's image with its closed core, pulled with the run's licence |
+| `open-image` | this release's, by digest | Fistron's open image: it gets the run's licence first, and runs with Rules without one |
 | `daily-cap-eur`, `monthly-cap-eur` | your licence's | the model's caps in this repository's CI |
 | `control-plane-url` | | Team and above: your organisation's control plane |
 | `model-base-url`, `model-name`, `model-api`, `model-api-key` | | your own model |
+
+## Releasing
+
+After a release of Fistron and its core, both images of that release by
+digest: `scripts/pin-images.sh <open image>@sha256:<digest> <core
+image>@sha256:<digest>`, a pull request, then the tag `vX.Y.Z`:
+[the release workflow](.github/workflows/release.yml) refuses the zeros,
+makes the release and moves `vX` to it.
 
 ## Documentation
 

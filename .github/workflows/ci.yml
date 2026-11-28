@@ -15,11 +15,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: The script
         run: |
-          shellcheck run.sh tests/run_test.sh
+          shellcheck run.sh scripts/pin-images.sh tests/run_test.sh tests/pin_test.sh
           bash tests/run_test.sh
+          bash tests/pin_test.sh
       - name: The action's metadata and the example workflow
         run: |
           python3 -c 'import yaml; yaml.safe_load(open("action.yml"))'
           python3 tests/readme_check.py   # the README names what exists (finding 131)
           bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
-          ./actionlint -shellcheck= examples/fistron.yml .github/workflows/ci.yml
+          ./actionlint -shellcheck= examples/fistron.yml .github/workflows/ci.yml .github/workflows/release.yml

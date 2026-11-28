@@ -35,9 +35,16 @@ inputs:
   image:
     description: >-
       Fistron's image with its closed core, pinned by digest (this release's
-      by default).
+      by default), pulled with the run's licence: no secret.
     required: false
-    default: ghcr.io/fistron-io/fistron-core@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    default: registry.fistron.io/fistron-core@sha256:0000000000000000000000000000000000000000000000000000000000000000
+  open-image:
+    description: >-
+      Fistron's open image, pinned by digest (this release's by default),
+      which gets the run's licence first; without a licence it runs, with
+      Rules.
+    required: false
+    default: registry.fistron.io/fistron@sha256:0000000000000000000000000000000000000000000000000000000000000000
   rules:
     description: >-
       "true": no model, whatever your licence includes: the causes by
@@ -99,6 +106,7 @@ runs:
       env:
         # every input through the environment, never into the script
         FISTRON_IMAGE: ${{ inputs.image }}
+        FISTRON_OPEN_IMAGE: ${{ inputs.open-image }}
         FISTRON_VERIFY: ${{ inputs.verify }}
         FISTRON_VERIFY_WORKFLOW: ${{ inputs.verify-workflow }}
         FISTRON_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
