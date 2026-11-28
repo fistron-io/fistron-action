@@ -122,7 +122,9 @@ runs:
         FISTRON_GITHUB_TOKEN: ${{ github.token }}
         FISTRON_RUN_ID: ${{ github.event.workflow_run.id || github.run_id }}
       run: '"$GITHUB_ACTION_PATH/run.sh"'
-    - name: What this run got and did (fistron ci-status reads it)
+    # the run's status, each failed job's causes and analysis, never a log or a credential;
+    # fistron ci-status and the project's agent (ci-results) read them
+    - name: What this run got and did
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
       with:
@@ -130,6 +132,9 @@ runs:
         path: |
           ${{ runner.temp }}/fistron/ci-fix/status.json
           ${{ runner.temp }}/fistron/ci-fix/comment.md
+          ${{ runner.temp }}/fistron/report/reports/*/report.json
+          ${{ runner.temp }}/fistron/report/cases/*/.causes/causes.json
+        include-hidden-files: true  # a job's causes are in its case's .causes
         if-no-files-found: ignore
         retention-days: 14
     - name: Keep Fistron's state

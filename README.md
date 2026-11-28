@@ -60,8 +60,16 @@ fistron ci-setup     # writes this workflow for your repository, as a pull reque
 fistron ci-status    # the last run: its licence, the failed jobs, the fixes, the model's use
 ```
 
-Each run keeps what it got and did as the artifact `fistron` (`status.json`
-and the comment), which `fistron ci-status` reads.
+Each run keeps what it got and did as the artifact `fistron`: its status
+(`ci-fix/status.json`), the comment, and for each failed job its causes and
+its analysis. `fistron ci-status` reads it, and so does the agent of your
+Fistron project (**Fistron's runs in your CI** on the project's page): it
+reads the artifact with its own token, so your CI needs no token of the
+control plane and no way in to it.
+
+The artifact holds no log, licence or token. In a public repository anyone
+who can read the repository can download it, as they can read its logs: the
+analysis quotes the job's log where it found the cause.
 
 ## Your credit does not burn
 
