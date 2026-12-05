@@ -88,8 +88,9 @@ if grep -rq 'v4.public.run-licence' "$tmp"/calls/call-[0-9] "$tmp"/calls/call-[0
   fail "the licence on docker's command line"
 fi
 grep -qx '::add-mask::v4.public.run-licence' "$tmp/out" || fail "the licence not masked"
-[ ! -e "$tmp/temp/fistron/docker" ] && [ ! -e "$tmp/temp/fistron/licence.env" ] \
-  || fail "the sign-in or the licence left after the step"
+if [ -e "$tmp/temp/fistron/docker" ] || [ -e "$tmp/temp/fistron/licence.env" ]; then
+  fail "the sign-in or the licence left after the step"
+fi
 if grep -q 'ci-licence' "$tmp/temp/fistron/inside.sh"; then fail "a second licence inside"; fi
 
 # the registry refuses it: the open image runs, and says why
