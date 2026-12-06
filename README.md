@@ -147,8 +147,12 @@ verified or offered.
 After a release of Fistron and its core, both images of that release by
 digest: `scripts/pin-images.sh <open image>@sha256:<digest> <core
 image>@sha256:<digest>`, a pull request, then the tag `vX.Y.Z`:
-[the release workflow](.github/workflows/release.yml) refuses the zeros,
-makes the release and moves `vX` to it.
+[the release workflow](.github/workflows/release.yml) refuses the zeros and
+an image not signed by its repository's image workflow (keyless, as
+Fistron's installer checks it), makes the release and moves `vX` to it. It
+reads the registry with the environment `release`'s secrets
+`FISTRON_REGISTRY_USERNAME` and `FISTRON_REGISTRY_TOKEN`: a robot account
+that may only pull `fistron` and `fistron-core`.
 
 ## Documentation
 

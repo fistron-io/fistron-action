@@ -1,9 +1,12 @@
 name: release
 
 # A tag vX.Y.Z releases the action: refused while action.yml's images are the
-# zeros (scripts/pin-images.sh pins them by digest), then the GitHub release
-# and the major tag vX moved to it, which `uses: fistron-io/fistron-action@vX`
-# follows. A user pinned by commit stays where they are.
+# zeros (scripts/pin-images.sh pins them by digest) or either is not signed by
+# its repository's image workflow (keyless, as Fistron's installer checks it),
+# then the GitHub release and the major tag vX moved to it, which
+# `uses: fistron-io/fistron-action@vX` follows. A user pinned by commit stays
+# where they are. The registry is read with the environment release's
+# pull-only robot (FISTRON_REGISTRY_USERNAME, FISTRON_REGISTRY_TOKEN).
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
@@ -14,6 +17,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
+    environment: release  # its secrets: the registry's pull-only robot, for tags only
     permissions:
       contents: write   # the release and the major tag
     steps:
@@ -24,6 +28,30 @@ jobs:
             echo "::error file=action.yml::the images are the zeros: run scripts/pin-images.sh first"
             exit 1
           fi
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
+      - name: The images are Fistron's, signed by its release
+        env:
+          REGISTRY_USERNAME: ${{ secrets.FISTRON_REGISTRY_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.FISTRON_REGISTRY_TOKEN }}
+        run: |
+          if [ -z "$REGISTRY_USERNAME" ] || [ -z "$REGISTRY_TOKEN" ]; then
+            echo "::error::the environment release lacks FISTRON_REGISTRY_USERNAME or FISTRON_REGISTRY_TOKEN: the images' signatures cannot be read"
+            exit 1
+          fi
+          printf '%s' "$REGISTRY_TOKEN" |
+            cosign login registry.fistron.io --username "$REGISTRY_USERNAME" --password-stdin
+          mapfile -t images < <(grep -Eo 'registry\.fistron\.io/fistron(-core)?@sha256:[0-9a-f]{64}' action.yml | sort -u)
+          [ "${#images[@]}" -eq 2 ] || { echo "::error file=action.yml::not both images pinned"; exit 1; }
+          for image in "${images[@]}"; do
+            case "$image" in
+              */fistron-core@*) repository=fistron-core ;;
+              *) repository=Fistron ;;
+            esac
+            cosign verify "$image" \
+              --certificate-identity-regexp "^https://github.com/fistron-io/${repository}/\.github/workflows/image\.yml@" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
+            echo "signed by fistron-io/${repository}'s image workflow: $image"
+          done
       - name: The checks
         run: |
           shellcheck run.sh scripts/pin-images.sh tests/run_test.sh tests/pin_test.sh
