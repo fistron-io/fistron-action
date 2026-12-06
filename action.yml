@@ -71,14 +71,14 @@ inputs:
       Fistron's image with its closed core, pinned by digest (this release's
       by default), pulled with the run's licence: no secret.
     required: false
-    default: registry.fistron.io/fistron-core@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    default: registry.fistron.io/fistron-core@sha256:86c598d5a7671bcbf1c2aa54ac7f90275da89fdb155e4700dfbf0959bc4541f9
   open-image:
     description: >-
       Fistron's open image, pinned by digest (this release's by default),
       which gets the run's licence first; without a licence it runs, with
       Rules.
     required: false
-    default: registry.fistron.io/fistron@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    default: registry.fistron.io/fistron@sha256:6a6f3c86eca610325334daaa71e60cbc5adf048e76dbc609add9ce5db1e08dd6
   rules:
     description: >-
       "true": no model, whatever your licence includes: the causes by
