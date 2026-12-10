@@ -66,10 +66,11 @@ if [ -n "${FISTRON_MONTHLY_CAP_EUR:-}" ]; then args+=(--monthly-cap-eur "$FISTRO
 
 # the names only: docker reads the values from this step's environment
 envs=(GITHUB_ACTIONS GITHUB_API_URL GITHUB_SERVER_URL GITHUB_REPOSITORY GITHUB_SHA
-      GITHUB_RUN_ID GITHUB_EVENT_PATH GITHUB_EVENT_NAME GITHUB_STEP_SUMMARY RUNNER_TEMP
+      GITHUB_RUN_ID GITHUB_RUN_ATTEMPT GITHUB_WORKFLOW_REF GITHUB_EVENT_PATH GITHUB_EVENT_NAME GITHUB_STEP_SUMMARY RUNNER_TEMP
       ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
       FISTRON_GITHUB_TOKEN FISTRON_LLM_API_KEY FISTRON_CP_URL FISTRON_RUN_ID
       FISTRON_HEAD_BRANCH FISTRON_LICENCE_TOKEN FISTRON_CP_TOKEN
+      FISTRON_VERIFY_BRANCH_PREFIXES FISTRON_PUBLISH
       FISTRON_ANALYSE FISTRON_ASSESS_CHANGE FISTRON_REVIEW FISTRON_RULES
       FISTRON_RUN_EVENT FISTRON_RUN_CONCLUSION FISTRON_HEAD_REPOSITORY)
 docker_env=()
@@ -116,13 +117,36 @@ cat > "$work/inside.sh" <<'INSIDE'
 set -uo pipefail
 work="$1"
 shift
+verification=false
 case "${FISTRON_HEAD_BRANCH:-}" in
-  fistron/verify/*)
-    # the run of a fix's verification ended: its verdict, no analysis, no model
-    fistron ci-fix "$@" || true
-    exit 0
-    ;;
+  fistron/verify/*) verification=true ;;
 esac
+if [ "${FISTRON_RUN_EVENT:-}" = workflow_dispatch ]; then
+  while IFS=' 	' read -r prefix; do
+    prefix="${prefix%$'\r'}"
+    case "$prefix" in
+      */|\*)
+        if [[ -n "${FISTRON_HEAD_BRANCH:-}" && ( "$prefix" == '*' || "$FISTRON_HEAD_BRANCH" == "$prefix"* ) && "$verification" != true ]]; then
+          fistron ci-fix "$@" --verification-event-only
+          code=$?
+          case "$code" in
+            0) exit 0 ;;
+            3) break ;; # an ordinary branch in the same directory
+            *) echo "Fistron: could not handle the verification event (exit $code)." >&2; exit "$code" ;;
+          esac
+        fi
+        ;;
+    esac
+  done <<< "${FISTRON_VERIFY_BRANCH_PREFIXES:-}"
+fi
+if [ "$verification" = true ]; then
+  if [ "${FISTRON_PUBLISH:-true}" = true ]; then
+    fistron ci-fix "$@" || true
+  else
+    echo "Fistron: publish is disabled; the verification verdict was not published."
+  fi
+  exit 0
+fi
 # a failed run: every cause of its failed jobs and their fixes
 if [ "${FISTRON_ANALYSE:-true}" = "true" ] && [ "${FISTRON_RUN_CONCLUSION:-failure}" = "failure" ]; then
   fistron ci --config "$work/fistron.toml" --output "$work/report" --run "$FISTRON_RUN_ID" || true
