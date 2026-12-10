@@ -117,6 +117,7 @@ python3 -c 'import sys, tomllib; tomllib.loads(sys.argv[1])' "$config" || fail "
 cat > "$tmp/bin/fistron" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_FISTRON_LOG"
+if [[ " $* " == *" --verification-event-only "* ]]; then exit "${EVENT_RESULT:-0}"; fi
 out=""
 for ((i = 1; i <= $#; i++)); do
   if [ "${!i}" = "--output" ]; then j=$((i + 1)); out="${!j}"; fi
@@ -141,6 +142,24 @@ inside() {
     bash "$tmp/temp/fistron/inside.sh" "$tmp/temp/fistron" --output "$tmp/temp/fistron/ci-fix"
 }
 said() { cut -d' ' -f1-3 "$tmp/fistron.log" | tr '\n' ';'; }
+# Inspect the actual command line in the generated image entry point.
+dispatch() {
+  inside FISTRON_VERIFY_BRANCH_PREFIXES="${PREFIXES:-$'experiments/\nteam/verify/'}" \
+    FISTRON_HEAD_BRANCH="$1" FISTRON_RUN_EVENT="$2" FISTRON_PUBLISH="$3" \
+    FISTRON_RUN_CONCLUSION="${4:-success}" EVENT_RESULT="${EVENT_RESULT:-0}"
+}
+dispatch team/verify/fixture workflow_dispatch true
+grep -q -- '--verification-event-only' "$tmp/fistron.log" || fail "custom verification callback"
+dispatch experiments/fixture workflow_dispatch false
+grep -q -- '--verification-event-only' "$tmp/fistron.log" || fail "read-only verification event"
+EVENT_RESULT=3 dispatch team/verify/ordinary workflow_dispatch true failure
+[ "$(cut -d' ' -f1 "$tmp/fistron.log")" = $'ci-fix\nci\nci-fix' ] || fail "ordinary failed dispatch"
+PREFIXES='*' dispatch 214-fixture workflow_dispatch true
+grep -q -- '--verification-event-only' "$tmp/fistron.log" || fail "ticket-first verification"
+dispatch fistron/verify/previous push true
+[ "$(cut -d' ' -f1 "$tmp/fistron.log")" = ci-fix ] || fail "old verification branch"
+dispatch experiments/fixture push true
+[ ! -s "$tmp/fistron.log" ] || fail "ordinary push sent to the verdict"
 inside FISTRON_RUN_EVENT=push FISTRON_RUN_CONCLUSION=failure FISTRON_ASSESS_CHANGE=true
 [ "$(said)" = "ci --config $tmp/temp/fistron/fistron.toml;ci-fix --output $tmp/temp/fistron/ci-fix;" ] \
   || fail "a failed push: the causes and the fixes only ($(said))"

@@ -99,6 +99,19 @@ The artifact holds no log, licence or token. In a public repository anyone
 who can read the repository can download it, as they can read its logs: the
 analysis quotes the job's log where it found the cause.
 
+For a custom verification name, install a release of the action and its
+images that supports `verify-branch-prefixes`. Repository settings can
+prepare the workflow change as a draft. The callback and the action input
+both need to admit the branch. Keep the earlier entries for work in progress.
+
+The callback reads the tested commit, then checks the creating workflow's
+run, attempt and uploaded `fistron` artifact. The record must show a
+submitted dispatch for this repository, workflow, branch and SHA. A run
+on another branch in the same directory follows the usual CI path.
+When a record is still being uploaded the callback waits up to two minutes.
+If the record is unavailable, the summary explains which run to inspect.
+A custom branch stays in the repository after its verdict.
+
 ## Your credit does not burn
 
 - The same failure again is answered from what was concluded, no model call.
@@ -134,6 +147,7 @@ verified or offered.
 | `coverage-artifact`, `change-artifact` | | with `assess-change`: the pull request's run's artifacts with its coverage, or with its evidence (fix verification, dependency check, SARIF), by a name pattern |
 | `verify` | | the command that runs the failed tests in Fistron's image, `{tests}` being them |
 | `verify-workflow` | | your CI's workflow file: it verifies each fix on a branch of its own (needs `workflow_dispatch:` and `actions: write`) |
+| `verify-branch-prefixes` | | additional verification directories, one per line. Use `*` to check dispatched runs for ticket-first names. Each custom branch needs its creating run's record. |
 | `publish` | `true` | the comment, suggestions and pull requests; `false`: the job summary only |
 | `rules` | `false` | `true`: no model, whatever your licence includes: the causes by Rules, no fix written |
 | `image` | this release's, by digest | Fistron's image with its closed core, pulled with the run's licence |

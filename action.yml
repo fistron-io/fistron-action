@@ -59,6 +59,15 @@ inputs:
       and the fix is offered when it passes. Needs actions: write.
     required: false
     default: ""
+  verify-branch-prefixes:
+    description: >-
+      Additional literal directories for verification branches, one per line
+      with a trailing slash. Use "*" to check any dispatch for a ticket-first
+      branch name. The trusted workflow must also admit those
+      branches in its workflow_run trigger and job condition. For these
+      directories the verdict needs the creating run's fistron artifact.
+    required: false
+    default: ""
   publish:
     description: >-
       "true": the comment, the suggested changes and the pull requests of
@@ -143,6 +152,7 @@ runs:
         FISTRON_OPEN_IMAGE: ${{ inputs.open-image }}
         FISTRON_VERIFY: ${{ inputs.verify }}
         FISTRON_VERIFY_WORKFLOW: ${{ inputs.verify-workflow }}
+        FISTRON_VERIFY_BRANCH_PREFIXES: ${{ inputs.verify-branch-prefixes }}
         FISTRON_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         FISTRON_ANALYSE: ${{ inputs.analyse }}
         FISTRON_ASSESS_CHANGE: ${{ inputs.assess-change }}
