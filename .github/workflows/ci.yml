@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Check the engineering practices
+        run: python3 scripts/engineering_practices.py check
       - name: The script
         run: |
           shellcheck run.sh scripts/pin-images.sh tests/run_test.sh tests/pin_test.sh
